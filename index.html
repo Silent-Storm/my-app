@@ -79,8 +79,8 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
 <body>
 <header class="glass">
   <div class="hd">
-    <div class="logo">U</div>
-    <div><h1>يونيبرس - موديعين</h1><small>أبو جواهر | 0546588897</small></div>
+    <div class="logo" id="lg">م</div>
+    <div><h1 id="appn"></h1><small>يونيبرس - موديعين | أبو جواهر | 0546588897</small></div>
     <div class="dot" id="net"><i></i><span>متصل</span></div>
   </div>
   <div class="prog"><b id="bar"></b></div>
@@ -117,7 +117,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
   <section id="s-list">
     <div class="tools">
       <input class="in" id="q1" placeholder="🔎 ابحث بالاسم أو الباركود" style="font-size:14px;padding:10px 14px">
-      <button class="chip" id="prt" style="flex-shrink:0">🖨 طباعة</button><button class="chip" id="sav" style="flex-shrink:0">⬇ ملف</button>
+      <button class="chip" id="sav" style="flex-shrink:0">📄 PDF</button><button class="chip" id="prt" style="flex-shrink:0">🖨</button><button class="chip" id="eml1" style="flex-shrink:0">✉</button>
     </div>
     <div class="chips" id="chips">
       <button class="chip on" data-f="all">الكل</button>
@@ -140,6 +140,12 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
   <!-- ضبط -->
   <section id="s-set">
     <div class="card glass">
+      <label>اسم البرنامج</label>
+      <input class="in" id="apn" maxlength="30" placeholder="اسم البرنامج" style="font-size:15px;margin-bottom:12px">
+      <label>إيميل الإرسال</label>
+      <input class="in" id="eml" type="email" inputmode="email" placeholder="example@mail.com" style="font-size:14px;direction:ltr">
+    </div>
+    <div class="card glass">
       <label>مزامنة جوجل شيت</label>
       <p style="font-size:12px;color:var(--m);margin:0 0 10px;line-height:1.7">الملف لازم يكون مشارك "أي شخص معه الرابط". الأعمدة: باركود، اسم، سعر، وبشكل اختياري الكمية بالنظام لإظهار الفروقات.</p>
       <input class="in" id="sheet" placeholder="رابط الشيت أو المعرّف" style="font-size:13px;direction:ltr;margin-bottom:10px">
@@ -157,7 +163,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
       <div class="row2">
         <button class="btn sec" id="csv">ملف Excel / CSV</button>
         <button class="btn sec" id="wa">واتساب</button>
-      </div><div class="row2" style="margin-top:8px"><button class="btn sec" id="bk">نسخة احتياطية</button><button class="btn sec" id="rs">استرجاع</button><input type="file" id="rf" accept=".json" hidden>
+      </div><div class="row2" style="margin-top:8px"><button class="btn" id="pdf2">تقرير PDF</button><button class="btn sec" id="em2">إرسال بالإيميل</button></div><div class="row2" style="margin-top:8px"><button class="btn sec" id="bk">نسخة احتياطية</button><button class="btn sec" id="rs">استرجاع</button><input type="file" id="rf" accept=".json" hidden>
       </div>
     </div>
     <div class="card glass" style="border-color:rgba(239,68,68,.4)">
@@ -188,7 +194,7 @@ const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('ال
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
 
 let db=ld('univ_db_v3',{}), inv=ld('univ_inv_v3',{});
-let cfg=Object.assign({sheet:'1LNlEKM7pqfjlMk3JkS_Zi9tJ31ft2pLnRuXey84tVfc',snd:true,vib:true,aq:false,last:0,ph:''},ld('univ_cfg_v1',{}));
+let cfg=Object.assign({sheet:'1LNlEKM7pqfjlMk3JkS_Zi9tJ31ft2pLnRuXey84tVfc',snd:true,vib:true,aq:false,last:0,ph:'',app:'ميزان الجرد',em:''},ld('univ_cfg_v1',{}));
 let filter='all', undoFn=null, tmr;
 const saveInv=()=>sv('univ_inv_v3',inv), saveDb=()=>sv('univ_db_v3',db), saveCfg=()=>sv('univ_cfg_v1',cfg);
 
@@ -345,8 +351,8 @@ $('csv').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));
   a.download='جرد-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
-const WT={ar:{h:'جرد يونيبرس - موديعين',it:'أصناف',v:'القيمة الصافية',loc:'ar-EG',more:n=>`... و${n} أصناف أخرى`},
-  he:{h:'ספירת מלאי יוניבירס - מודיעין',it:'פריטים',v:'שווי נטו',loc:'he-IL',more:n=>`... ועוד ${n} פריטים`}};
+const WT={ar:{br:'يونيبرس - موديعين',it:'أصناف',v:'القيمة الصافية',loc:'ar-EG',more:n=>`... و${n} أصناف أخرى`},
+  he:{br:'יוניבירס - מודיעין',it:'פריטים',v:'שווי נטו',loc:'he-IL',more:n=>`... ועוד ${n} פריטים`}};
 let lres;
 const askLang=()=>new Promise(r=>{lres=r;$('lm').classList.add('on')});
 $('lm').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;$('lm').classList.remove('on');lres&&lres(b.dataset.l)};
@@ -355,34 +361,126 @@ $('wa').onclick=async()=>{
   const r=rows();if(!r.length){toast('ما في جرد للإرسال',1);return}
   const l=await askLang();if(!l||l==='x')return;
   const T=WT[l];let tot=0;r.forEach(i=>tot+=i.price*i.qty);
-  let txt=`${T.h}\n${new Date().toLocaleDateString(T.loc)}\n${T.it}: ${r.length}\n${T.v}: ${fmt(tot)} ₪\n\n`,k=0;
+  let txt=`${cfg.app}\n${T.br}\n${new Date().toLocaleDateString(T.loc)}\n${T.it}: ${r.length}\n${T.v}: ${fmt(tot)} ₪\n\n`,k=0;
   for(const i of r){const ln=`${i.name} (${i.b}) × ${i.qty}\n`;if(txt.length+ln.length>1500)break;txt+=ln;k++}
   if(k<r.length)txt+=T.more(r.length-k);
   let n=(cfg.ph||'').replace(/\D/g,'');if(n.startsWith('0'))n='972'+n.slice(1);
   window.open(`https://wa.me/${n}?text=${encodeURIComponent(txt)}`,'_blank');
   if(k<r.length)toast('الرسالة اختصرت، استخدم CSV للقائمة كاملة');
 };
-function reportHTML(auto){
-  let tot=0,neg=0,pq=0,pc=0;
-  const body=rows().map(i=>{const v=i.price*i.qty,y=sy(i.b);tot+=v;if(i.qty>0){pq+=i.qty;pc++}else neg-=v;
-    return `<tr><td class="m">${esc(i.b)}</td><td><b>${esc(i.name)}</b></td><td>${i.price} ₪</td><td${i.qty<0?' class="n"':''}>${i.qty}</td><td>${y===''?'-':y}</td><td>${y===''?'-':Math.round((i.qty-y)*1000)/1000}</td><td>${fmt(v)} ₪</td></tr>`}).join('');
+/* ---------- PDF report (built in-app, no libraries) ---------- */
+const PW=1240,PH=1754,MX=60,FONT='Tahoma,Arial,"Segoe UI",sans-serif';
+const COLS=[['الباركود',230,'r'],['اسم الصنف',330,'r'],['السعر',110,'c'],['الكمية',100,'c'],['بالنظام',100,'c'],['الفرق',100,'c'],['المجموع',150,'c']];
+const TEAL='#0f766e';
+function applyName(){$('appn').textContent=cfg.app;document.title=cfg.app+' - يونيبرس';$('lg').textContent=[...cfg.app][0]||'م'}
+$('apn').onchange=e=>{cfg.app=e.target.value.trim()||'ميزان الجرد';e.target.value=cfg.app;saveCfg();applyName()};
+$('eml').onchange=e=>{cfg.em=e.target.value.trim();saveCfg()};
+function fit(c,t,w){if(c.measureText(t).width<=w)return t;while(t.length>1&&c.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+function reportData(){
+  let tot=0,neg=0,pq=0,pc=0,nq=0;
+  const list=rows().sort((x,y)=>x.name.localeCompare(y.name,'ar')).map(i=>{
+    const v=i.price*i.qty,y=sy(i.b);tot+=v;nq+=i.qty;if(i.qty>0){pq+=i.qty;pc++}else neg-=v;
+    const d=y===''?null:Math.round((i.qty-y)*1000)/1000;
+    return {cells:[i.b,i.name,i.price+' ₪',String(i.qty),y===''?'-':String(y),d===null?'-':(d>0?'+':'')+d,fmt(v)+' ₪'],neg:i.qty<0,d}});
   const miss=Object.keys(db).filter(b=>!inv[b]).length;
-  const st=[['أصناف معدودة',pc],['مجموع الكمية (+)',fmt(pq)],['القيمة الصافية',fmt(tot)+' ₪'],['الربح الإضافي (-)',fmt(neg)+' ₪'],['منسية',miss]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
-  const css='body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:16px;color:#000;background:#fff}h1{margin:0;font-size:20px;text-align:center}p{margin:4px 0 12px;font-size:12px;text-align:center;border-bottom:2px solid #000;padding-bottom:8px}.ps{display:flex;border:1px solid #000;margin-bottom:12px;background:#f3f4f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ps div{flex:1;text-align:center;padding:7px;border-left:1px solid #ccc;font-size:10px}.ps b{display:block;font-size:14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:5px;font-size:11px;text-align:right}th{background:#e5e7eb;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{page-break-inside:avoid}thead{display:table-header-group}.m{font-family:monospace}.n{color:red;font-weight:bold}@page{margin:8mm}';
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الجرد</title><style>${css}</style></head><body><h1>يونيبرس (יוניבירס) - تقرير الجرد</h1><p>إشراف: أبو جواهر | فرع: موديعين | ${new Date().toLocaleString('ar-EG')}</p><div class="ps">${st}</div><table><thead><tr><th>الباركود</th><th>اسم الصنف</th><th>السعر</th><th>الكمية</th><th>بالنظام</th><th>الفرق</th><th>المجموع</th></tr></thead><tbody>${body}</tbody></table>${auto?'<script>onload=function(){setTimeout(function(){print()},400)}<\/script>':''}</body></html>`;
+  list.push({tot:true,cells:['','الإجمالي','',fmt(nq),'','',fmt(tot)+' ₪']});
+  return {list,stats:[['أصناف معدودة',pc],['مجموع الكمية (+)',fmt(pq)],['القيمة الصافية',fmt(tot)+' ₪'],['الربح الإضافي (-)',fmt(neg)+' ₪'],['أصناف منسية',miss]]};
 }
-function saveReport(){
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([reportHTML(false)],{type:'text/html;charset=utf-8'}));
-  a.download='تقرير-جرد-'+new Date().toISOString().slice(0,10)+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+function drawPages(){
+  const {list,stats}=reportData(),RH=46,B=PH-110,T1=440,T2=150;
+  const pages=[];let i=0;
+  while(i<list.length){const y0=pages.length?T2:T1,cap=Math.floor((B-y0-RH)/RH);pages.push({y0,rows:list.slice(i,i+cap)});i+=cap}
+  const now=new Date().toLocaleString('ar-EG');
+  return pages.map((pg,pi)=>{
+    const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;
+    const c=cv.getContext('2d');c.direction='rtl';c.textBaseline='middle';
+    const R=PW-MX,txt=(t,x,y,sz,col,al,wt)=>{c.font=`${wt||'normal'} ${sz}px ${FONT}`;c.fillStyle=col;c.textAlign=al||'right';c.fillText(t,x,y)};
+    c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
+    c.fillStyle=TEAL;c.fillRect(0,0,PW,16);
+    if(pi===0){
+      txt(cfg.app,R,90,60,TEAL,'right','bold');
+      txt('تقرير الجرد',R,152,34,'#111','right','bold');
+      txt(now,MX,90,24,'#555','left');
+      txt('يونيبرس (יוניבירס) - فرع موديعين',MX,128,24,'#555','left');
+      txt('إشراف: أبو جواهر',R,202,26,'#333');
+      c.fillStyle=TEAL;c.fillRect(MX,236,PW-2*MX,4);
+      const bw=(PW-2*MX-4*16)/5;
+      stats.forEach((st,k)=>{const x=R-bw-k*(bw+16),y=272;
+        c.fillStyle='#f1f9f8';c.strokeStyle='#bfe0dc';c.lineWidth=2;c.beginPath();c.roundRect(x,y,bw,120,14);c.fill();c.stroke();
+        txt(st[0],x+bw/2,y+36,21,'#555','center');txt(String(st[1]),x+bw/2,y+82,32,k===3?'#b91c1c':'#111','center','bold')});
+    }else{
+      txt(cfg.app+' - تقرير الجرد',R,88,30,TEAL,'right','bold');txt(now,MX,88,22,'#555','left');
+      c.fillStyle='#cfd8d7';c.fillRect(MX,120,PW-2*MX,2);
+    }
+    let y=pg.y0,xr=R;const xs=COLS.map(col=>{const o={r:xr,w:col[1]};xr-=col[1];return o});
+    c.fillStyle='#dff1ee';c.fillRect(MX,y,PW-2*MX,RH);
+    COLS.forEach((col,k)=>{const o=xs[k];txt(col[0],col[2]==='r'?o.r-12:o.r-o.w/2,y+RH/2,22,'#0b3b37',col[2]==='r'?'right':'center','bold')});
+    pg.rows.forEach((rw,k)=>{y+=RH;
+      if(rw.tot){c.fillStyle='#e6f4f2'}else c.fillStyle=k%2?'#f7f9f9':'#fff';
+      c.fillRect(MX,y,PW-2*MX,RH);
+      rw.cells.forEach((t,j)=>{const o=xs[j],col=COLS[j],al=col[2]==='r'?'right':'center',x=col[2]==='r'?o.r-12:o.r-o.w/2;
+        let color='#111',wt=rw.tot?'bold':'normal';
+        if(j===3&&rw.neg){color='#b91c1c';wt='bold'}
+        if(j===5&&rw.d!=null){color=rw.d<0?'#b91c1c':rw.d>0?'#b45309':'#0f766e';wt='bold'}
+        c.font=`${wt} 23px ${j===0?'Consolas,monospace':FONT}`;const f=fit(c,t,o.w-24);txt(f,x,y+RH/2,23,color,al,wt)})});
+    const ye=pg.y0+RH*(pg.rows.length+1);
+    c.strokeStyle='#cfd8d7';c.lineWidth=1.5;
+    for(let yy=pg.y0;yy<=ye;yy+=RH){c.beginPath();c.moveTo(MX,yy);c.lineTo(PW-MX,yy);c.stroke()}
+    xs.forEach(o=>{c.beginPath();c.moveTo(o.r,pg.y0);c.lineTo(o.r,ye);c.stroke()});
+    c.beginPath();c.moveTo(MX,pg.y0);c.lineTo(MX,ye);c.stroke();
+    c.fillStyle='#cfd8d7';c.fillRect(MX,PH-84,PW-2*MX,2);
+    txt(`صفحة ${pi+1} من ${pages.length}`,PW/2,PH-50,22,'#555','center');
+    return cv;
+  });
 }
-$('sav').onclick=()=>{if(!Object.keys(inv).length){toast('ما في جرد للتقرير',1);return}saveReport();toast('نزل التقرير، افتحه واطبعه أو احفظه PDF')};
-$('prt').onclick=()=>{
-  if(!Object.keys(inv).length){toast('ما في جرد للطباعة',1);return}
-  const url=URL.createObjectURL(new Blob([reportHTML(true)],{type:'text/html;charset=utf-8'}));
-  const w=window.open(url,'_blank');
-  if(!w){saveReport();toast('المتصفح منع الطباعة، نزلت التقرير كملف',1);return}
-  setTimeout(()=>URL.revokeObjectURL(url),120000);
-};
+function makePDF(canvases){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const n=canvases.length,kids=canvases.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const obj=(id,fn)=>{offs[id]=len;put(`${id} 0 obj\n`);fn();put('endobj\n')};
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>\n'));
+  obj(2,()=>put(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>\n`));
+  canvases.forEach((cv,i)=>{
+    const bin=atob(cv.toDataURL('image/jpeg',.88).split(',')[1]),u=new Uint8Array(bin.length);
+    for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+    const pid=3+i*3,cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(pid,()=>put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${pid+2} 0 R >> >> /Contents ${pid+1} 0 R >>\n`));
+    obj(pid+1,()=>put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\n`));
+    obj(pid+2,()=>{put(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${u.length} >>\nstream\n`);put(u);put('\nendstream\n')});
+  });
+  const xo=len,total=3+n*3;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for(let id=1;id<total;id++)put(String(offs[id]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+const pdfName=()=>'تقرير-جرد-'+new Date().toISOString().slice(0,10)+'.pdf';
+function getPDF(){if(!Object.keys(inv).length){toast('ما في جرد للتقرير',1);return null}
+  try{return makePDF(drawPages())}catch(e){console.error(e);toast('تعذر إنشاء التقرير',1);return null}}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)}
+const savePDF=()=>{const b=getPDF();if(b){dl(b,pdfName());toast('تم تنزيل ملف PDF ✔')}};
+$('sav').onclick=savePDF;$('pdf2').onclick=savePDF;
+$('prt').onclick=()=>{const b=getPDF();if(!b)return;
+  const url=URL.createObjectURL(b),w=window.open(url,'_blank');
+  if(!w){dl(b,pdfName());toast('المتصفح منع الفتح، نزلت الملف: افتحه واطبع',1);return}
+  setTimeout(()=>URL.revokeObjectURL(url),180000)};
+async function sendMail(){
+  if(!Object.keys(inv).length){toast('ما في جرد للإرسال',1);return}
+  const l=await askLang();if(!l||l==='x')return;
+  const b=getPDF();if(!b)return;
+  const T=WT[l],r=rows();let tot=0;r.forEach(i=>tot+=i.price*i.qty);
+  const subj=`${cfg.app} - ${T.br} - ${new Date().toLocaleDateString(T.loc)}`,
+    body=`${cfg.app}\n${T.br}\n${T.it}: ${r.length}\n${T.v}: ${fmt(tot)} ₪\n`;
+  const file=new File([b],pdfName(),{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:subj,text:body});toast('تم فتح الإرسال');return}
+    catch(e){if(e&&e.name==='AbortError')return}}
+  dl(b,pdfName());
+  setTimeout(()=>{location.href=`mailto:${encodeURIComponent(cfg.em||'')}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body+'\n(أرفق ملف PDF الذي نزل على جهازك)')}`},500);
+  toast('نزل ملف PDF، أرفقه برسالة الإيميل',0);
+}
+$('em2').onclick=sendMail;$('eml1').onclick=sendMail;
 $('clr').onclick=async()=>{if(await ask('هاد الزر بمسح كل شغلك لليوم. متأكد؟')){const old=inv;inv={};saveInv();render();tab('scan');toast('تم التصفير',0,()=>{inv=old;saveInv();render()})}};
 $('snd').onchange=e=>{cfg.snd=e.target.checked;saveCfg()};$('vib').onchange=e=>{cfg.vib=e.target.checked;saveCfg()};
 
@@ -419,7 +517,7 @@ if('BarcodeDetector'in window&&navigator.mediaDevices){
 /* ---------- Network + init ---------- */
 function net(){const o=navigator.onLine;$('net').classList.toggle('off',!o);$('net').querySelector('span').textContent=o?'متصل':'بدون نت'}
 addEventListener('online',()=>{net();sync(true)});addEventListener('offline',net);
-$('sheet').value=cfg.sheet;$('snd').checked=cfg.snd;$('aq').checked=cfg.aq;$('wph').value=cfg.ph||'';$('vib').checked=cfg.vib;
+$('sheet').value=cfg.sheet;$('snd').checked=cfg.snd;$('aq').checked=cfg.aq;$('wph').value=cfg.ph||'';$('apn').value=cfg.app;$('eml').value=cfg.em||'';applyName();$('vib').checked=cfg.vib;
 net();render();if(navigator.onLine)sync(true);
 </script>
 </body>
