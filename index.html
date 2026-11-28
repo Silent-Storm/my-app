@@ -132,7 +132,8 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
   <!-- المنسي -->
   <section id="s-missing">
     <h2 style="font-size:16px;color:var(--r);margin:0 0 6px">أصناف منسية (<span id="mc">0</span>)</h2>
-    <p style="font-size:11px;color:var(--m);margin:0 0 12px">أصناف موجودة بجوجل شيت وما عديتها لسا.</p>
+    <p style="font-size:11px;color:var(--m);margin:0 0 12px">أصناف موجودة بجوجل شيت وما عديتها لسا. إذا ما عندك منها كمية، اضغط "استبعاد" وبتختفي من القائمة.</p>
+    <div class="chips" id="mtabs"><button class="chip on" data-m="miss">المنسية</button><button class="chip" data-m="ex">المستبعدة (<span id="xc">0</span>)</button></div>
     <input class="in" id="q2" placeholder="🔎 ابحث..." style="font-size:14px;padding:10px 14px;margin-bottom:12px">
     <div id="miss"></div>
   </section>
@@ -195,8 +196,8 @@ const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
 
 let db=ld('univ_db_v3',{}), inv=ld('univ_inv_v3',{});
 let cfg=Object.assign({sheet:'1LNlEKM7pqfjlMk3JkS_Zi9tJ31ft2pLnRuXey84tVfc',snd:true,vib:true,aq:false,last:0,ph:'',app:'ميزان الجرد',em:''},ld('univ_cfg_v1',{}));
-let filter='all', undoFn=null, tmr;
-const saveInv=()=>sv('univ_inv_v3',inv), saveDb=()=>sv('univ_db_v3',db), saveCfg=()=>sv('univ_cfg_v1',cfg);
+let ex=ld('univ_ex_v1',{}),mview='miss',filter='all', undoFn=null, tmr;
+const saveEx=()=>sv('univ_ex_v1',ex), saveInv=()=>sv('univ_inv_v3',inv), saveDb=()=>sv('univ_db_v3',db), saveCfg=()=>sv('univ_cfg_v1',cfg);
 
 /* ---------- Tabs ---------- */
 function tab(t){
@@ -263,11 +264,10 @@ function render(){
   for(const b in inv){units+=inv[b].qty;const y=db[b]&&db[b].sys;if(y!=null){hs=true;const d=inv[b].qty-y;if(d<0)short-=d*inv[b].price;else sur+=d*inv[b].price}}
   $('sumline').textContent=n?`${n} صنف • ${fmt(units)} وحدة`:'';
   $('dsum').innerHTML=hs?`نقص <b style="color:var(--r)">${fmt(short)}₪</b> • زيادة <b style="color:var(--t)">${fmt(sur)}₪</b>`:'';
-  const all=Object.keys(db).length;
-  $('bar').style.width=(all?Math.min(100,known/all*100):0)+'%';
-  const miss=Math.max(0,all-known);
+  const all=Object.keys(db).length,miss=pend().length;
+  $('bar').style.width=(known+miss?Math.min(100,known/(known+miss)*100):0)+'%';
   $('mb').textContent=miss>99?'99+':miss;$('mb').style.display=miss?'block':'none';
-  $('dbs').textContent=`الأصناف المحفوظة: ${all} • معدود منها: ${known}`+(cfg.last?' • آخر تحديث '+new Date(cfg.last).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'');
+  $('dbs').textContent=`الأصناف المحفوظة: ${all} • معدود منها: ${known}`+(Object.keys(ex).length?` • مستبعد: ${Object.keys(ex).filter(b=>db[b]).length}`:'')+(cfg.last?' • آخر تحديث '+new Date(cfg.last).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'');
   if($('s-list').classList.contains('on'))renderList();
   if($('s-missing').classList.contains('on'))renderMissing();
 }
@@ -290,15 +290,26 @@ function renderList(){
       <button class="del" data-a="d">🗑</button></div>`}).join('')
     :`<div class="empty">${Object.keys(inv).length?'ما في نتائج':'ما عديت شي لسا<br>بلّش جرد!'}</div>`;
 }
+const pend=()=>Object.keys(db).filter(b=>!inv[b]&&!ex[b]);
 function renderMissing(){
-  const q=$('q2').value.trim().toLowerCase();
-  const ks=Object.keys(db).filter(b=>!inv[b]&&(!q||b.includes(q)||db[b].name.toLowerCase().includes(q)));
-  $('mc').textContent=Object.keys(db).filter(b=>!inv[b]).length;
-  $('miss').innerHTML=ks.length?ks.slice(0,300).map(b=>`<div class="item glass" style="border-inline-start-color:rgba(239,68,68,.4)" data-b="${esc(b)}">
-    <div class="nm"><b>${esc(db[b].name)}</b><small>${esc(b)}${db[b].sys!=null?' | نظام '+db[b].sys:''}</small></div>
-    <button class="chip" data-a="go" style="color:var(--t);border-color:var(--t)">عده هان</button></div>`).join('')+(ks.length>300?`<div class="empty">+${ks.length-300} صنف، استخدم البحث</div>`:'')
-    :`<div class="empty" style="color:var(--t)">✔ وحش يا أبو جواهر!<br>${Object.keys(db).length?'عديت كل المكتوب بالشيت.':'حدّث الشيت من الضبط.'}</div>`;
+  const q=$('q2').value.trim().toLowerCase(),isEx=mview==='ex';
+  const base=isEx?Object.keys(db).filter(b=>ex[b]):pend();
+  $('mc').textContent=pend().length;$('xc').textContent=Object.keys(ex).filter(b=>db[b]).length;
+  document.querySelectorAll('#mtabs .chip').forEach(x=>x.classList.toggle('on',x.dataset.m===mview));
+  const ks=base.filter(b=>!q||b.includes(q)||db[b].name.toLowerCase().includes(q));
+  const btn=b=>isEx?`<button class="chip" data-a="back">إرجاع</button>`
+    :`<div class="row2" style="flex-shrink:0"><button class="chip" data-a="go" style="color:var(--t);border-color:var(--t)">عده هان</button><button class="chip" data-a="ex" style="color:var(--m)">استبعاد</button></div>`;
+  let html=ks.slice(0,300).map(b=>`<div class="item glass" style="border-inline-start-color:rgba(239,68,68,.4)" data-b="${esc(b)}">
+    <div class="nm"><b>${esc(db[b].name)}</b><small>${esc(b)}${db[b].sys!=null?' | نظام '+db[b].sys:''}</small></div>${btn(b)}</div>`).join('')+(ks.length>300?`<div class="empty">+${ks.length-300} صنف، استخدم البحث</div>`:'');
+  if(ks.length>1)html=`<button class="btn sec" id="bulk" style="margin-bottom:12px;padding:11px;font-size:13px">${isEx?'إرجاع':'استبعاد'} كل الأصناف المعروضة (${ks.length})</button>`+html;
+  $('miss').innerHTML=ks.length?html
+    :isEx?`<div class="empty">ما في أصناف مستبعدة</div>`
+    :`<div class="empty" style="color:var(--t)">✔ وحش يا أبو جواهر!<br>${Object.keys(db).length?'ما بقي شي منسي.':'حدّث الشيت من الضبط.'}</div>`;
+  window._mk=ks;
 }
+$('mtabs').onclick=e=>{const c=e.target.closest('[data-m]');if(!c)return;mview=c.dataset.m;renderMissing()};
+function setEx(bs,on){const prev={...ex};bs.forEach(b=>{if(on)ex[b]=1;else delete ex[b]});saveEx();render();renderMissing();
+  toast(on?`تم استبعاد ${bs.length} صنف`:`تم إرجاع ${bs.length} صنف`,0,()=>{ex=prev;saveEx();render();renderMissing()})}
 $('list').onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;
   const b=el.closest('[data-b]').dataset.b,a=el.dataset.a;
@@ -306,8 +317,11 @@ $('list').onclick=async e=>{
   else if(a==='e'){const v=parseFloat(prompt('الكمية الجديدة',inv[b].qty));if(!isNaN(v)){const u=setQty(b,v-inv[b].qty);toast('تم التعديل',0,u)}}
   else if(a==='d'){if(await ask('مسح هاد الصنف من الجرد؟')){const prev={...inv[b]};delete inv[b];saveInv();render();toast('انحذف',0,()=>{inv[b]=prev;saveInv();render()})}}
 };
-$('miss').onclick=e=>{const el=e.target.closest('[data-a="go"]');if(!el)return;
-  tab('scan');$('bc').value=el.closest('[data-b]').dataset.b;$('bc').dispatchEvent(new Event('input'))};
+$('miss').onclick=async e=>{
+  if(e.target.closest('#bulk')){const ks=window._mk||[];if(await ask((mview==='ex'?'إرجاع ':'استبعاد ')+ks.length+' صنف؟'))setEx(ks,mview!=='ex');return}
+  const el=e.target.closest('[data-a]');if(!el)return;const b=el.closest('[data-b]').dataset.b,a=el.dataset.a;
+  if(a==='go'){tab('scan');$('bc').value=b;$('bc').dispatchEvent(new Event('input'))}
+  else if(a==='ex')setEx([b],true);else if(a==='back')setEx([b],false)};
 $('q1').oninput=renderList;$('q2').oninput=renderMissing;
 $('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;filter=c.dataset.f;
   document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('on',x===c));renderList()};
@@ -382,7 +396,7 @@ function reportData(){
     const v=i.price*i.qty,y=sy(i.b);tot+=v;nq+=i.qty;if(i.qty>0){pq+=i.qty;pc++}else neg-=v;
     const d=y===''?null:Math.round((i.qty-y)*1000)/1000;
     return {cells:[i.b,i.name,i.price+' ₪',String(i.qty),y===''?'-':String(y),d===null?'-':(d>0?'+':'')+d,fmt(v)+' ₪'],neg:i.qty<0,d}});
-  const miss=Object.keys(db).filter(b=>!inv[b]).length;
+  const miss=pend().length;
   list.push({tot:true,cells:['','الإجمالي','',fmt(nq),'','',fmt(tot)+' ₪']});
   return {list,stats:[['أصناف معدودة',pc],['مجموع الكمية (+)',fmt(pq)],['القيمة الصافية',fmt(tot)+' ₪'],['الربح الإضافي (-)',fmt(neg)+' ₪'],['أصناف منسية',miss]]};
 }
