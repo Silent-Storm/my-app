@@ -68,7 +68,8 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.toast.err{border-color:#ef4444}
 .toast button{background:var(--t);border:0;border-radius:10px;padding:5px 12px;font-weight:900;color:#000;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;place-items:center;z-index:100;padding:20px}
-.modal.on{display:grid}.modal .box{max-width:340px;width:100%;border-radius:22px;padding:20px;text-align:center}
+.modal.on{display:grid}.modal p{white-space:pre-line;text-align:right}
+.modal .box{max-width:340px;width:100%;border-radius:22px;padding:20px;text-align:center}
 .modal p{margin:0 0 18px;line-height:1.7}
 #cam{position:fixed;inset:0;background:#000;z-index:110;display:none;flex-direction:column}
 #cam.on{display:flex}#cam video{flex:1;width:100%;object-fit:cover}
@@ -152,6 +153,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
       <input class="in" id="sheet" placeholder="رابط الشيت أو المعرّف" style="font-size:13px;direction:ltr;margin-bottom:10px">
       <button class="btn" id="sync">تحديث الآن</button>
       <p id="dbs" style="font-size:11px;text-align:center;color:var(--m);margin:10px 0 0"></p>
+      <div id="warn" style="display:none;margin-top:10px;font-size:12px;line-height:1.8;color:#fbbf24;border:1px solid rgba(251,191,36,.4);border-radius:12px;padding:10px"></div>
     </div>
     <div class="card glass">
       <div class="sw"><span>صوت عند الإضافة</span><input type="checkbox" id="snd"></div>
@@ -162,7 +164,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
       <label>تصدير الجرد</label>
       <input class="in" id="wph" inputmode="tel" placeholder="رقم واتساب للإرسال المباشر (اختياري)" style="font-size:13px;direction:ltr;margin-bottom:10px">
       <div class="row2">
-        <button class="btn sec" id="csv">ملف Excel / CSV</button>
+        <button class="btn sec" id="csv">ملف Excel</button>
         <button class="btn sec" id="wa">واتساب</button>
       </div><div class="row2" style="margin-top:8px"><button class="btn" id="pdf2">تقرير PDF</button><button class="btn sec" id="em2">إرسال بالإيميل</button></div><div class="row2" style="margin-top:8px"><button class="btn sec" id="bk">نسخة احتياطية</button><button class="btn sec" id="rs">استرجاع</button><input type="file" id="rf" accept=".json" hidden>
       </div>
@@ -183,7 +185,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
 </div></nav>
 
 <div class="toast" id="toast"><span id="tm"></span><button id="ta" style="display:none">تراجع</button></div>
-<div class="modal" id="lm"><div class="box glass"><p>بأي لغة بدك رسالة الواتساب؟</p><div class="row2"><button class="btn" data-l="ar">العربية</button><button class="btn" data-l="he">עברית</button></div><button class="btn sec" data-l="x" style="margin-top:8px">إلغاء</button></div></div>
+<div class="modal" id="lm"><div class="box glass"><p>بأي لغة بدك؟</p><div class="row2"><button class="btn" data-l="ar">العربية</button><button class="btn" data-l="he">עברית</button></div><button class="btn sec" data-l="x" style="margin-top:8px">إلغاء</button></div></div>
 <div class="modal" id="modal"><div class="box glass"><p id="mq"></p><div class="row2"><button class="btn sec" id="mn">إلغاء</button><button class="btn red" id="my">تأكيد</button></div></div></div>
 <div id="cam"><video id="vid" playsinline muted></video><button class="btn red" id="camX">إغلاق الكاميرا</button></div>
 
@@ -336,21 +338,58 @@ function parseCSV(t){const rows=[];let r=[],c='',q=false;
     else c+=ch}
   if(c||r.length){r.push(c);rows.push(r)}return rows}
 const sheetId=v=>{const m=String(v).match(/\/d\/([\w-]+)/);return m?m[1]:String(v).trim()};
+const cellV=c=>c?(c.v!=null?c.v:(c.f!=null?c.f:null)):null;
+const HDR=/باركود|اسم|barcode|name|ברקוד|שם|מחיר/i;
+function parseGviz(t){
+  const m=t.match(/setResponse\(([\s\S]*)\);?\s*$/);if(!m)throw 0;
+  const j=JSON.parse(m[1]);if(j.status!=='ok')throw 0;
+  const out=[],lab=(j.table.cols||[]).map(c=>c.label||'');
+  if(/^\d{5,}$/.test(String(lab[0]).trim()))out.push(lab);
+  j.table.rows.forEach(r=>out.push((r.c||[]).map(cellV)));
+  return out;
+}
+function toItems(raw){
+  return raw.map(r=>{
+    const v=r[0],b=v==null?'':(typeof v==='number'?String(v):String(v).trim());
+    const n=r[1]==null?'':String(r[1]).trim();
+    const pv=r[2],p=typeof pv==='number'?pv:(parseFloat(String(pv==null?'':pv).replace(/[^\d.\-]/g,''))||0);
+    const yv=r[3],y=typeof yv==='number'?yv:(yv==null||String(yv).trim()===''||isNaN(Number(yv))?null:Number(yv));
+    return {b,n,p,y};
+  }).filter(i=>i.b&&!HDR.test(i.b+i.n));
+}
+function badCode(b){
+  if(/^\d+(\.\d+)?e[+-]?\d+$/i.test(b))return 'مكتوب بصيغة E+';
+  if(/^\d{12,}$/.test(b)&&/0{5,}$/.test(b))return 'أرقامه الأخيرة أصفار (ناقص)';
+  return '';
+}
+function note(q){$('mn').style.display='none';$('my').textContent='تمام';
+  return ask(q).then(()=>{$('mn').style.display='';$('my').textContent='تأكيد'})}
 async function sync(silent){
   const id=sheetId(cfg.sheet);if(!id){if(!silent)toast('حط رابط الشيت',1);return}
   const btn=$('sync');btn.disabled=true;btn.textContent='جاري السحب...';
   try{
-    const res=await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv&t=${Date.now()}`,{cache:'no-store'});
-    if(!res.ok)throw 0;
-    const d={};
-    parseCSV(await res.text()).forEach((r,i)=>{
-      const b=(r[0]||'').trim(),n=(r[1]||'').trim(),p=parseFloat((r[2]||'').replace(/[^\d.\-]/g,''))||0;
-      if(!b||(i===0&&/باركود|اسم|barcode|name/i.test(b+n)))return;
-      const y=(r[3]||'').trim();d[b]={name:n||'بدون اسم',price:p,sys:y===''||isNaN(Number(y))?null:Number(y)}});
+    let items,raw=false;
+    try{
+      const res=await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json&headers=0&t=${Date.now()}`,{cache:'no-store'});
+      if(!res.ok)throw 0;items=toItems(parseGviz(await res.text()));raw=true;
+    }catch{
+      const res=await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv&t=${Date.now()}`,{cache:'no-store'});
+      if(!res.ok)throw 0;items=toItems(parseCSV(await res.text()));
+    }
+    const d={},bad=[];
+    items.forEach(i=>{const w=badCode(i.b);if(w){bad.push({...i,w});return}
+      d[i.b]={name:i.n||'بدون اسم',price:i.p,sys:i.y}});
     if(!Object.keys(d).length)throw 0;
     db=d;saveDb();cfg.last=Date.now();saveCfg();
     for(const b in inv)if(db[b]){inv[b].name=db[b].name;inv[b].price=db[b].price;inv[b].known=true}
-    saveInv();render();if(!silent)toast('تم تحديث الداتا ✔');
+    saveInv();render();
+    const wb=$('warn');
+    if(bad.length){
+      wb.style.display='block';
+      wb.innerHTML=`⚠ ${bad.length} باركود فيه مشكلة وما انضافوا. صلّح تنسيق عمود الباركود بالشيت (رقم بدون كسور عشرية):<br>`+bad.slice(0,8).map(i=>`• ${esc(i.n||'بدون اسم')} (${esc(i.b)}) - ${i.w}`).join('<br>')+(bad.length>8?`<br>... و${bad.length-8} غيرهم`:'');
+      if(silent)toast(`⚠ ${bad.length} باركود فيه مشكلة، شوف الضبط`,1);
+      else await note(`تم التحديث، لكن ${bad.length} باركود فيه مشكلة وما انضافوا:\n`+bad.slice(0,6).map(i=>`• ${i.n||'بدون اسم'} (${i.b})`).join('\n')+(bad.length>6?`\n... و${bad.length-6} غيرهم`:'')+'\n\nصلّح تنسيق عمود الباركود بالشيت وحدّث من جديد.');
+    }else{wb.style.display='none';if(!silent)toast('تم تحديث الداتا ✔')}
   }catch{if(!silent)toast('فشل السحب: تأكد من النت ومشاركة الشيت',1)}
   btn.disabled=false;btn.textContent='تحديث الآن';
 }
@@ -358,12 +397,53 @@ $('sync').onclick=()=>{cfg.sheet=$('sheet').value.trim()||cfg.sheet;saveCfg();sy
 
 /* ---------- Export / Print ---------- */
 function rows(){return Object.keys(inv).map(b=>({b,...inv[b]}))}
-$('csv').onclick=()=>{
-  const r=rows();if(!r.length){toast('ما في جرد للتصدير',1);return}
-  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const t='\uFEFF'+['باركود,الاسم,السعر,الكمية,المجموع,بالنظام,الفرق',...r.map(i=>[q(i.b),q(i.name),i.price,i.qty,i.price*i.qty,sy(i.b),sy(i.b)===''?'':i.qty-sy(i.b)].join(','))].join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));
-  a.download='جرد-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+/* ---------- Excel (.xlsx) built in-app ---------- */
+const CRCT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=-1;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zipFiles(files){
+  const enc=new TextEncoder(),out=[],cen=[];let off=0;
+  const u16=n=>[n&255,n>>>8&255],u32=n=>[n&255,n>>>8&255,n>>>16&255,n>>>24&255];
+  for(const f of files){
+    const nm=enc.encode(f.name),d=enc.encode(f.data),cr=crc32(d),sz=d.length;
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(sz),...u32(sz),...u16(nm.length),...u16(0)]);
+    out.push(lh,nm,d);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(sz),...u32(sz),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+sz;
+  }
+  let cs=0;cen.forEach(x=>cs+=x.length);
+  const end=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);
+  return new Blob([...out,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const XL={ar:{h:['باركود','اسم الصنف','السعر','الكمية','المجموع','بالنظام','الفرق'],tot:'الإجمالي',sh:'جرد',loc:'ar'},
+  he:{h:['ברקוד','שם פריט','מחיר','כמות','סה"כ','במערכת','הפרש'],tot:'סך הכל',sh:'ספירת מלאי',loc:'he'}};
+function buildXlsx(l){
+  const H=XL[l],r=rows().sort((x,y)=>x.name.localeCompare(y.name,H.loc)),n=r.length,L='ABCDEFG';
+  const S=(ref,t,st)=>`<c r="${ref}" t="inlineStr"${st!=null?` s="${st}"`:''}><is><t xml:space="preserve">${esc(t)}</t></is></c>`;
+  const N=(ref,v,st,f)=>`<c r="${ref}"${st!=null?` s="${st}"`:''}>${f?`<f>${f}</f>`:''}<v>${v}</v></c>`;
+  let rowsX=`<row r="1">${H.h.map((t,i)=>S(L[i]+'1',t,1)).join('')}</row>`,sq=0,sv_=0;
+  r.forEach((i,k)=>{const x=k+2,y=sy(i.b),tot=i.price*i.qty;sq+=i.qty;sv_+=tot;
+    rowsX+=`<row r="${x}">${S('A'+x,i.b,2)}${S('B'+x,i.name)}${N('C'+x,i.price,3)}${N('D'+x,i.qty)}${N('E'+x,tot,3,`C${x}*D${x}`)}`+
+      (y===''?'':N('F'+x,y)+N('G'+x,i.qty-y,null,`D${x}-F${x}`))+'</row>'});
+  const t=n+2;
+  rowsX+=`<row r="${t}">${S('B'+t,H.tot,1)}${N('D'+t,sq,4,`SUM(D2:D${n+1})`)}${N('E'+t,sv_,4,`SUM(E2:E${n+1})`)}</row>`;
+  const M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="7" width="12" customWidth="1"/></cols><sheetData>${rowsX}</sheetData></worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDFF1EE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+  const hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipFiles([
+    {name:'[Content_Types].xml',data:`${hd}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {name:'_rels/.rels',data:`${hd}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml',data:`${hd}<workbook xmlns="${M}" xmlns:r="${RN}"><bookViews><workbookView/></bookViews><sheets><sheet name="${esc(H.sh)}" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',data:`${hd}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',data:styles},
+    {name:'xl/worksheets/sheet1.xml',data:sheet}
+  ]);
+}
+$('csv').onclick=async()=>{
+  if(!rows().length){toast('ما في جرد للتصدير',1);return}
+  const l=await askLang();if(!l||l==='x')return;
+  dl(buildXlsx(l),(l==='he'?'ספירת-מלאי-':'جرد-')+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast(l==='he'?'ירד קובץ אקסל בעברית ✔':'تم تنزيل ملف Excel ✔');
 };
 const WT={ar:{br:'يونيبرس - موديعين',it:'أصناف',v:'القيمة الصافية',loc:'ar-EG',more:n=>`... و${n} أصناف أخرى`},
   he:{br:'יוניבירס - מודיעין',it:'פריטים',v:'שווי נטו',loc:'he-IL',more:n=>`... ועוד ${n} פריטים`}};
