@@ -109,6 +109,8 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
         <input class="in" id="qty" type="number" step="any" value="1" inputmode="decimal">
         <button type="button" class="sq p" data-q="1">+</button>
       </div>
+      <label>الكمية بالنظام <span style="color:var(--m);font-weight:400">(במערכת) اختياري</span></label>
+      <input class="in" id="sysq" type="number" step="any" inputmode="decimal" placeholder="اكتب الكمية اللي بالكمبيوتر" style="margin-bottom:16px">
       <button class="btn" type="submit">إضافة للجرد</button>
     </form>
     <div class="card glass" id="last" style="display:none"></div>
@@ -149,7 +151,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
     </div>
     <div class="card glass">
       <label>مزامنة جوجل شيت</label>
-      <p style="font-size:12px;color:var(--m);margin:0 0 10px;line-height:1.7">الملف لازم يكون مشارك "أي شخص معه الرابط". الأعمدة: باركود، اسم، سعر، وبشكل اختياري الكمية بالنظام لإظهار الفروقات.</p>
+      <p style="font-size:12px;color:var(--m);margin:0 0 10px;line-height:1.7">الملف لازم يكون مشارك "أي شخص معه الرابط". الأعمدة: باركود، اسم، سعر. الكمية بالنظام بتكتبها بنفسك وقت العد، أو (اختياري) عمود رابع بالشيت.</p>
       <input class="in" id="sheet" placeholder="رابط الشيت أو المعرّف" style="font-size:13px;direction:ltr;margin-bottom:10px">
       <button class="btn" id="sync">تحديث الآن</button>
       <p id="dbs" style="font-size:11px;text-align:center;color:var(--m);margin:10px 0 0"></p>
@@ -230,6 +232,7 @@ const buzz=p=>{if(cfg.vib&&navigator.vibrate)navigator.vibrate(p)};
 function setQty(b,q,meta){
   const prev=inv[b]?{...inv[b]}:null;
   if(!inv[b]){const d=db[b];inv[b]={qty:0,name:d?d.name:(meta&&meta.name)||'صنف يدوي (بدون اسم)',price:d?d.price:(meta&&meta.price)||0,known:!!d,t:Date.now()}}
+  if(meta&&meta.sys!=null)inv[b].sys=meta.sys;
   inv[b].qty=Math.round((inv[b].qty+q)*1000)/1000;inv[b].t=Date.now();
   if(inv[b].qty===0)delete inv[b];
   saveInv();render();
@@ -240,8 +243,8 @@ $('f').onsubmit=async e=>{
   const b=$('bc').value.trim(),q=parseFloat($('qty').value)||0;
   if(!b||q===0){toast('دخل باركود وكمية صح',1);return}
   if(Math.abs(q)>=100&&!(await ask('الكمية '+q+' كبيرة، متأكد؟')))return;
-  const u=setQty(b,q,{name:$('un').value.trim(),price:parseFloat($('up').value)||0}),it=inv[b];
-  $('bc').value='';$('qty').value='1';$('hint').textContent='';$('un').value='';$('up').value='';$('unk').style.display='none';$('bc').focus();
+  const sv0=parseFloat($('sysq').value),u=setQty(b,q,{name:$('un').value.trim(),price:parseFloat($('up').value)||0,sys:isNaN(sv0)?null:sv0}),it=inv[b];
+  $('bc').value='';$('qty').value='1';$('sysq').value='';$('sysq').placeholder='اكتب الكمية اللي بالكمبيوتر';$('hint').textContent='';$('un').value='';$('up').value='';$('unk').style.display='none';$('bc').focus();
   buzz([40,30,40]);beep(it&&it.known===false?330:880);
   const L=$('last');L.style.display='block';L.classList.remove('flash');void L.offsetWidth;L.classList.add('flash');
   L.innerHTML=it?`<b>${esc(it.name)}</b><div style="color:var(--m);font-size:12px;margin-top:4px">${esc(b)} — الكمية الآن: <span style="color:var(--t);font-weight:900">${it.qty}</span></div>`:'تم حذف الصنف (الكمية صفر)';
@@ -250,6 +253,8 @@ $('f').onsubmit=async e=>{
 $('bc').oninput=e=>{
   const b=e.target.value.trim(),h=$('hint');
   $('unk').style.display=b&&!db[b]&&!inv[b]?'flex':'none';
+  $('sysq').value=inv[b]&&inv[b].sys!=null?inv[b].sys:'';
+  $('sysq').placeholder=db[b]&&db[b].sys!=null?'نظام الشيت: '+db[b].sys:'اكتب الكمية اللي بالكمبيوتر';
   if(!b){h.textContent='';return}
   const d=db[b],c=inv[b];
   if(d){h.style.color='#d1d5db';h.innerHTML=`✔ ${esc(d.name)} <span style="color:var(--s)">(${d.price}₪)</span>${c?` <span style="color:var(--t)">• معدود: ${c.qty}</span>`:''}`}
@@ -263,7 +268,7 @@ function render(){
   for(const b in inv){const i=inv[b],v=i.price*i.qty;tot+=v;if(i.qty<0)neg+=-v;n++;if(db[b])known++}
   $('st-m').textContent=fmt(tot);$('st-n').textContent=fmt(neg);
   let units=0,short=0,sur=0,hs=false;
-  for(const b in inv){units+=inv[b].qty;const y=db[b]&&db[b].sys;if(y!=null){hs=true;const d=inv[b].qty-y;if(d<0)short-=d*inv[b].price;else sur+=d*inv[b].price}}
+  for(const b in inv){units+=inv[b].qty;const y0=sy(b),y=y0===''?null:y0;if(y!=null){hs=true;const d=inv[b].qty-y;if(d<0)short-=d*inv[b].price;else sur+=d*inv[b].price}}
   $('sumline').textContent=n?`${n} صنف • ${fmt(units)} وحدة`:'';
   $('dsum').innerHTML=hs?`نقص <b style="color:var(--r)">${fmt(short)}₪</b> • زيادة <b style="color:var(--t)">${fmt(sur)}₪</b>`:'';
   const all=Object.keys(db).length,miss=pend().length;
@@ -273,16 +278,16 @@ function render(){
   if($('s-list').classList.contains('on'))renderList();
   if($('s-missing').classList.contains('on'))renderMissing();
 }
-const sy=b=>db[b]&&db[b].sys!=null?db[b].sys:'';
-function dfx(b){const s=sy(b);if(s==='')return '';const d=Math.round((inv[b].qty-s)*1000)/1000;
-  return ` | نظام ${s} | <span style="color:${d<0?'var(--r)':d>0?'#fbbf24':'var(--t)'}">${d===0?'مطابق ✔':(d>0?'+':'')+d}</span>`}
+const sy=b=>inv[b]&&inv[b].sys!=null?inv[b].sys:(db[b]&&db[b].sys!=null?db[b].sys:'');
+function dfx(b){const s=sy(b);if(s==='')return ` | <span data-a="es" style="color:var(--s);text-decoration:underline">+ بالنظام</span>`;const d=Math.round((inv[b].qty-s)*1000)/1000;
+  return ` | <span data-a="es" style="text-decoration:underline">نظام ${s}</span> | <span style="color:${d<0?'var(--r)':d>0?'#fbbf24':'var(--t)'}">${d===0?'مطابق ✔':(d>0?'+':'')+d}</span>`}
 function renderList(){
   const q=$('q1').value.trim().toLowerCase();
   let keys=Object.keys(inv).sort((a,b)=>inv[b].t-inv[a].t);
   keys=keys.filter(b=>{const i=inv[b];
     if(filter==='neg'&&i.qty>=0)return false;
     if(filter==='unk'&&db[b])return false;
-    if(filter==='diff'&&!(db[b]&&db[b].sys!=null&&i.qty!==db[b].sys))return false;
+    if(filter==='diff'&&!(sy(b)!==''&&i.qty!==sy(b)))return false;
     return !q||b.includes(q)||i.name.toLowerCase().includes(q)});
   $('list').innerHTML=keys.length?keys.map(b=>{const i=inv[b],neg=i.qty<0,unk=!db[b];
     return `<div class="item glass ${neg?'neg':unk?'unk':''}" data-b="${esc(b)}">
@@ -316,6 +321,9 @@ $('list').onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;
   const b=el.closest('[data-b]').dataset.b,a=el.dataset.a;
   if(a==='1'||a==='-1'){const u=setQty(b,+a);buzz(20);if(!inv[b])toast('انحذف الصنف',0,u)}
+  else if(a==='es'){const cur=sy(b),r=prompt('الكمية بالنظام (فاضي = مسح)',cur===''?'':cur);if(r===null)return;
+    const prev=inv[b].sys,v=parseFloat(r);if(String(r).trim()===''||isNaN(v))delete inv[b].sys;else inv[b].sys=v;
+    saveInv();render();toast('تم التعديل',0,()=>{if(prev==null)delete inv[b].sys;else inv[b].sys=prev;saveInv();render()})}
   else if(a==='e'){const v=parseFloat(prompt('الكمية الجديدة',inv[b].qty));if(!isNaN(v)){const u=setQty(b,v-inv[b].qty);toast('تم التعديل',0,u)}}
   else if(a==='d'){if(await ask('مسح هاد الصنف من الجرد؟')){const prev={...inv[b]};delete inv[b];saveInv();render();toast('انحذف',0,()=>{inv[b]=prev;saveInv();render()})}}
 };
