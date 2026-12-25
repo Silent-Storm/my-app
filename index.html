@@ -127,6 +127,7 @@ nav{flex-shrink:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px soli
       <button class="chip" data-f="neg">ربح (سالب)</button>
       <button class="chip" data-f="unk">غير مسجل</button>
       <button class="chip" data-f="diff">فروقات</button>
+      <button class="chip" data-f="zero">صفر</button>
     </div>
     <div class="sum" id="dsum"></div>
     <div id="list"></div>
@@ -234,16 +235,23 @@ function setQty(b,q,meta){
   if(!inv[b]){const d=db[b];inv[b]={qty:0,name:d?d.name:(meta&&meta.name)||'صنف يدوي (بدون اسم)',price:d?d.price:(meta&&meta.price)||0,known:!!d,t:Date.now()}}
   if(meta&&meta.sys!=null)inv[b].sys=meta.sys;
   inv[b].qty=Math.round((inv[b].qty+q)*1000)/1000;inv[b].t=Date.now();
-  if(inv[b].qty===0)delete inv[b];
+  if(inv[b].qty===0&&inv[b].sys==null)delete inv[b];
   saveInv();render();
   return()=>{if(prev)inv[b]=prev;else delete inv[b];saveInv();render()};
 }
 $('f').onsubmit=async e=>{
   e.preventDefault();
   const b=$('bc').value.trim(),q=parseFloat($('qty').value)||0;
-  if(!b||q===0){toast('دخل باركود وكمية صح',1);return}
+  const sv0=parseFloat($('sysq').value),hasSys=!isNaN(sv0);
+  if(!b){toast('دخل باركود',1);return}
+  if(q===0){
+    if(!hasSys){toast('للكمية صفر لازم تكتب الكمية بالنظام',1);return}
+    if(sv0<=0){toast('الكمية والنظام صفر، ما في شي يتسجل',1);return}
+    const cur=inv[b];
+    if(!cur||cur.qty===0){if(!(await ask(`⚠ الكمية 0 والنظام فيه ${sv0}، يعني نقص ${sv0}.\nتأكيد التسجيل؟`)))return}
+  }
   if(Math.abs(q)>=100&&!(await ask('الكمية '+q+' كبيرة، متأكد؟')))return;
-  const sv0=parseFloat($('sysq').value),u=setQty(b,q,{name:$('un').value.trim(),price:parseFloat($('up').value)||0,sys:isNaN(sv0)?null:sv0}),it=inv[b];
+  const u=setQty(b,q,{name:$('un').value.trim(),price:parseFloat($('up').value)||0,sys:hasSys?sv0:null}),it=inv[b];
   $('bc').value='';$('qty').value='1';$('sysq').value='';$('sysq').placeholder='اكتب الكمية اللي بالكمبيوتر';$('hint').textContent='';$('un').value='';$('up').value='';$('unk').style.display='none';$('bc').focus();
   buzz([40,30,40]);beep(it&&it.known===false?330:880);
   const L=$('last');L.style.display='block';L.classList.remove('flash');void L.offsetWidth;L.classList.add('flash');
@@ -264,12 +272,12 @@ document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('qty').value=(
 
 /* ---------- Render ---------- */
 function render(){
-  let tot=0,neg=0,n=0,known=0;
-  for(const b in inv){const i=inv[b],v=i.price*i.qty;tot+=v;if(i.qty<0)neg+=-v;n++;if(db[b])known++}
+  let tot=0,neg=0,n=0,known=0,pc=0,zc=0;
+  for(const b in inv){const i=inv[b],v=i.price*i.qty;tot+=v;if(i.qty<0)neg+=-v;n++;if(i.qty>0)pc++;if(i.qty===0)zc++;if(db[b])known++}
   $('st-m').textContent=fmt(tot);$('st-n').textContent=fmt(neg);
   let units=0,short=0,sur=0,hs=false;
   for(const b in inv){units+=inv[b].qty;const y0=sy(b),y=y0===''?null:y0;if(y!=null){hs=true;const d=inv[b].qty-y;if(d<0)short-=d*inv[b].price;else sur+=d*inv[b].price}}
-  $('sumline').textContent=n?`${n} صنف • ${fmt(units)} وحدة`:'';
+  $('sumline').textContent=n?`${pc} صنف معدود (بدون السالب والصفر) • ${fmt(units)} وحدة`+(zc?` • ${zc} غير موجود بالمخزن`:''):'';
   $('dsum').innerHTML=hs?`نقص <b style="color:var(--r)">${fmt(short)}₪</b> • زيادة <b style="color:var(--t)">${fmt(sur)}₪</b>`:'';
   const all=Object.keys(db).length,miss=pend().length;
   $('bar').style.width=(known+miss?Math.min(100,known/(known+miss)*100):0)+'%';
@@ -286,12 +294,13 @@ function renderList(){
   let keys=Object.keys(inv).sort((a,b)=>inv[b].t-inv[a].t);
   keys=keys.filter(b=>{const i=inv[b];
     if(filter==='neg'&&i.qty>=0)return false;
+    if(filter==='zero'&&i.qty!==0)return false;
     if(filter==='unk'&&db[b])return false;
     if(filter==='diff'&&!(sy(b)!==''&&i.qty!==sy(b)))return false;
     return !q||b.includes(q)||i.name.toLowerCase().includes(q)});
-  $('list').innerHTML=keys.length?keys.map(b=>{const i=inv[b],neg=i.qty<0,unk=!db[b];
-    return `<div class="item glass ${neg?'neg':unk?'unk':''}" data-b="${esc(b)}">
-      <div class="nm"><b>${esc(i.name)}${neg?'<span class="tag">ربح</span>':''}${unk?'<span class="tag y">غير مسجل</span>':''}</b>
+  $('list').innerHTML=keys.length?keys.map(b=>{const i=inv[b],neg=i.qty<0,zero=i.qty===0,unk=!db[b];
+    return `<div class="item glass ${neg?'neg':(unk||zero)?'unk':''}" data-b="${esc(b)}">
+      <div class="nm"><b>${esc(i.name)}${neg?'<span class="tag">ربح</span>':''}${zero?'<span class="tag y">صفر</span>':''}${unk?'<span class="tag y">غير مسجل</span>':''}</b>
       <small>${esc(b)} | ₪${i.price}${dfx(b)}</small></div>
       <div class="step"><button data-a="-1">−</button><span class="${neg?'n':''}" data-a="e">${i.qty}</span><button data-a="1">+</button></div>
       <button class="del" data-a="d">🗑</button></div>`}).join('')
@@ -305,7 +314,7 @@ function renderMissing(){
   document.querySelectorAll('#mtabs .chip').forEach(x=>x.classList.toggle('on',x.dataset.m===mview));
   const ks=base.filter(b=>!q||b.includes(q)||db[b].name.toLowerCase().includes(q));
   const btn=b=>isEx?`<button class="chip" data-a="back">إرجاع</button>`
-    :`<div class="row2" style="flex-shrink:0"><button class="chip" data-a="go" style="color:var(--t);border-color:var(--t)">عده هان</button><button class="chip" data-a="ex" style="color:var(--m)">استبعاد</button></div>`;
+    :`<div style="display:grid;gap:6px;flex-shrink:0;min-width:96px"><button class="chip" data-a="go" style="color:var(--t);border-color:var(--t)">عده هان</button><button class="chip" data-a="zero" style="color:#fbbf24;border-color:#fbbf24">ما في منو</button><button class="chip" data-a="ex" style="color:var(--m)">استبعاد</button></div>`;
   let html=ks.slice(0,300).map(b=>`<div class="item glass" style="border-inline-start-color:rgba(239,68,68,.4)" data-b="${esc(b)}">
     <div class="nm"><b>${esc(db[b].name)}</b><small>${esc(b)}${db[b].sys!=null?' | نظام '+db[b].sys:''}</small></div>${btn(b)}</div>`).join('')+(ks.length>300?`<div class="empty">+${ks.length-300} صنف، استخدم البحث</div>`:'');
   if(ks.length>1)html=`<button class="btn sec" id="bulk" style="margin-bottom:12px;padding:11px;font-size:13px">${isEx?'إرجاع':'استبعاد'} كل الأصناف المعروضة (${ks.length})</button>`+html;
@@ -331,7 +340,12 @@ $('miss').onclick=async e=>{
   if(e.target.closest('#bulk')){const ks=window._mk||[];if(await ask((mview==='ex'?'إرجاع ':'استبعاد ')+ks.length+' صنف؟'))setEx(ks,mview!=='ex');return}
   const el=e.target.closest('[data-a]');if(!el)return;const b=el.closest('[data-b]').dataset.b,a=el.dataset.a;
   if(a==='go'){tab('scan');$('bc').value=b;$('bc').dispatchEvent(new Event('input'))}
-  else if(a==='ex')setEx([b],true);else if(a==='back')setEx([b],false)};
+  else if(a==='ex')setEx([b],true);else if(a==='back')setEx([b],false);
+  else if(a==='zero'){
+    const r=prompt(`الكمية بالنظام (במערכת) لـ ${db[b].name}`,db[b].sys!=null?db[b].sys:'');if(r===null)return;
+    const v=parseFloat(r);if(isNaN(v)||v<=0){toast('اكتب الكمية اللي بالنظام (أكبر من صفر)',1);return}
+    if(!(await ask(`⚠ الكمية 0 والنظام فيه ${v}، يعني نقص ${v}.\nتأكيد التسجيل؟`)))return;
+    const u=setQty(b,0,{sys:v});buzz([40,30,40]);beep(660);toast('تم تسجيل صفر ✔',0,u)}};
 $('q1').oninput=renderList;$('q2').oninput=renderMissing;
 $('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;filter=c.dataset.f;
   document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('on',x===c));renderList()};
@@ -422,8 +436,8 @@ function zipFiles(files){
   const end=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);
   return new Blob([...out,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-const XL={ar:{h:['باركود','اسم الصنف','السعر','الكمية','المجموع','بالنظام','الفرق'],tot:'الإجمالي',sh:'جرد',loc:'ar'},
-  he:{h:['ברקוד','שם פריט','מחיר','כמות','סה"כ','במערכת','הפרש'],tot:'סך הכל',sh:'ספירת מלאי',loc:'he'}};
+const XL={ar:{h:['باركود','اسم الصنف','السعر','الكمية','المجموع','بالنظام','الفرق'],tot:'الإجمالي',c1:'عدد الأصناف المعدودة (بدون السالب والصفر)',c2:'أصناف بالسالب (ربح أو مرتجع)',c3:'أصناف بكمية صفر (غير موجودة بالمخزن)',sh:'جرد',loc:'ar'},
+  he:{h:['ברקוד','שם פריט','מחיר','כמות','סה"כ','במערכת','הפרש'],tot:'סך הכל',c1:'מספר פריטים שנספרו (ללא שליליים ואפסים)',c2:'פריטים שליליים (עודף / החזרה)',c3:'פריטים באפס (לא קיימים במלאי)',sh:'ספירת מלאי',loc:'he'}};
 function buildXlsx(l){
   const H=XL[l],r=rows().sort((x,y)=>x.name.localeCompare(y.name,H.loc)),n=r.length,L='ABCDEFG';
   const S=(ref,t,st)=>`<c r="${ref}" t="inlineStr"${st!=null?` s="${st}"`:''}><is><t xml:space="preserve">${esc(t)}</t></is></c>`;
@@ -434,8 +448,11 @@ function buildXlsx(l){
       (y===''?'':N('F'+x,y)+N('G'+x,Math.round((i.qty-y)*1000)/1000,null,`D${x}-F${x}`))+'</row>'});
   const t=n+2;
   rowsX+=`<row r="${t}">${S('B'+t,H.tot,1)}${N('D'+t,Math.round(sq*1000)/1000,4,`SUM(D2:D${n+1})`)}${N('E'+t,Math.round(sv_*100)/100,4,`SUM(E2:E${n+1})`)}</row>`;
+  const rg=`D2:D${n+1}`,cp=r.filter(i=>i.qty>0).length,cn=r.filter(i=>i.qty<0).length,cz=r.filter(i=>i.qty===0).length;
+  [[H.c1,cp,`COUNTIF(${rg},"&gt;0")`],[H.c2,cn,`COUNTIF(${rg},"&lt;0")`],[H.c3,cz,`COUNTIF(${rg},0)`]].forEach((x,k)=>{const y=t+2+k;
+    rowsX+=`<row r="${y}">${S('B'+y,x[0],4)}${N('D'+y,x[1],4,x[2])}</row>`});
   const M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="7" width="12" customWidth="1"/></cols><sheetData>${rowsX}</sheetData></worksheet>`;
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="46" customWidth="1"/><col min="3" max="7" width="12" customWidth="1"/></cols><sheetData>${rowsX}</sheetData></worksheet>`;
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDFF1EE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" readingOrder="2"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right" readingOrder="2"/></xf></cellXfs></styleSheet>`;
   const hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   return zipFiles([
